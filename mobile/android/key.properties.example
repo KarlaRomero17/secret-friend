@@ -1,0 +1,8 @@
+# Copia este archivo como android/key.properties (nunca commitear el real ni el .jks).
+# Genera el keystore con:
+#   keytool -genkey -v -keystore amigo-secreto-release.jks -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 -alias amigo-secreto
+# Guarda una copia segura del .jks y de las contraseñas: sin ellos no podrás actualizar la app publicada.
+storePassword=CAMBIAR
+keyPassword=CAMBIAR
+keyAlias=amigo-secreto
+storeFile=/ruta/absoluta/amigo-secreto-release.jks
