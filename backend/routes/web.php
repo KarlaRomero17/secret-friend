@@ -7,4 +7,7 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-Route::get('/reveal/{token}', [RevealPageController::class, 'show'])->name('reveal.show');
+Route::get('/reveal/{token}', [RevealPageController::class, 'show'])
+    ->withoutMiddleware('web')
+    ->middleware('throttle:60,1')
+    ->name('reveal.show');
