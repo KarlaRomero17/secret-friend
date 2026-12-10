@@ -12,7 +12,7 @@ class RevealController extends Controller
     {
         $assignment = Assignment::query()
             ->where('reveal_token', $token)
-            ->with(['draw:id,name,event_date,budget,message', 'giverParticipant:id,name', 'receiverParticipant:id,name'])
+            ->with(['draw:id,name,event_date,budget,description', 'giverParticipant:id,name', 'receiverParticipant:id,name'])
             ->firstOrFail();
 
         return response()->json([
@@ -20,7 +20,7 @@ class RevealController extends Controller
                 'draw_name' => $assignment->draw->name,
                 'event_date' => $assignment->draw->event_date?->toDateString(),
                 'budget' => $assignment->draw->budget,
-                'message' => $assignment->draw->message,
+                'description' => $assignment->draw->description,
                 'giver_name' => $assignment->giverParticipant->name,
                 'receiver_name' => $assignment->receiverParticipant->name,
             ],
