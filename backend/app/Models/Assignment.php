@@ -17,6 +17,7 @@ class Assignment extends Model
         'draw_id',
         'giver_participant_id',
         'receiver_participant_id',
+        'reveal_token',
     ];
 
     public function draw(): BelongsTo

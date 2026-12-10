@@ -13,6 +13,7 @@ class NotificationItem {
     this.sentAt,
     this.deliveredAt,
     this.readAt,
+    this.revealUrl,
   });
 
   final int id;
@@ -28,12 +29,18 @@ class NotificationItem {
   final DateTime? sentAt;
   final DateTime? deliveredAt;
   final DateTime? readAt;
+  final String? revealUrl;
 
   bool get isFailed => status == 'failed';
 
   bool get isSms => channel == 'sms';
+  bool get isLink => channel == 'link';
 
-  String get channelLabel => isSms ? 'SMS' : 'WhatsApp';
+  String get channelLabel {
+    if (isSms) return 'SMS';
+    if (isLink) return 'Enlace';
+    return 'WhatsApp';
+  }
 
   String get label {
     if (statusLabel != null && statusLabel!.isNotEmpty) return statusLabel!;
@@ -67,6 +74,7 @@ class NotificationItem {
       sentAt: parse('sent_at'),
       deliveredAt: parse('delivered_at'),
       readAt: parse('read_at'),
+      revealUrl: json['reveal_url'] as String?,
     );
   }
 }

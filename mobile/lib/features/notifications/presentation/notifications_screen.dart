@@ -6,9 +6,11 @@ import 'package:amigo_secreto/features/notifications/data/models/notification_it
 import 'package:amigo_secreto/features/notifications/data/repositories/notifications_repository.dart';
 import 'package:amigo_secreto/shared/widgets/primary_button.dart';
 import 'package:amigo_secreto/shared/widgets/state_views.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key, required this.drawId});
@@ -23,6 +25,7 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   bool _sending = false;
   final Set<int> _retrying = {};
+  final Set<int> _sharing = {};
 
   void _invalidate() {
     ref.invalidate(notificationsProvider(widget.drawId));
@@ -37,7 +40,16 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     if (channels.length == 1 && channels.contains('whatsapp')) {
       return 'por WhatsApp';
     }
+    if (channels.length == 1 && channels.contains('link')) {
+      return 'por enlace secreto';
+    }
     return 'por mensaje privado';
+  }
+
+  String _shareMessage(NotificationItem item, String drawName) {
+    final name = item.participantName ?? 'Hola';
+    final link = item.revealUrl ?? '';
+    return 'Hola $name! 🎁 Te comparto tu enlace para ver a quién te tocó en el Amigo Secreto "$drawName": $link';
   }
 
   Future<void> _notify() async {
@@ -116,6 +128,70 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }
   }
 
+  Future<void> _shareWhatsApp(NotificationItem item, String drawName) async {
+    final link = item.revealUrl;
+    if (link == null || link.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Este participante no tiene enlace de revelación.'),
+        ),
+      );
+      return;
+    }
+
+    final message = _shareMessage(item, drawName);
+    final uri = Uri.parse(
+      'https://wa.me/?text=${Uri.encodeComponent(message)}',
+    );
+
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo abrir WhatsApp.')),
+      );
+    }
+  }
+
+  Future<void> _copyLink(NotificationItem item) async {
+    final link = item.revealUrl;
+    if (link == null || link.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Este participante no tiene enlace de revelación.'),
+        ),
+      );
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: link));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enlace copiado.')),
+      );
+    }
+  }
+
+  Future<void> _markShared(NotificationItem item) async {
+    setState(() => _sharing.add(item.id));
+    try {
+      await ref
+          .read(notificationsRepositoryProvider)
+          .markShared(widget.drawId, item.id);
+      _invalidate();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Marcado como compartido.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(describeError(error))));
+      }
+    } finally {
+      if (mounted) setState(() => _sharing.remove(item.id));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final drawAsync = ref.watch(drawDetailProvider(widget.drawId));
@@ -158,8 +234,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                         const SizedBox(height: 8),
                         Text(
                           draw.isDrawn
-                              ? 'Cada participante recibirá su asignación en privado ${_channelPhrase(items)}. Aquí solo verás el estado de cada envío.'
-                              : 'Realiza primero el sorteo: al hacerlo se crearán las notificaciones pendientes.',
+                              ? 'Comparte cada enlace por WhatsApp (se abrirá la app para que elijas el contacto). El enlace es secreto: la asignación no se muestra aquí.'
+                              : 'Realiza primero el sorteo: al hacerlo se crearán los enlaces secretos de cada participante.',
                         ),
                         if (items.isNotEmpty) ...[
                           const SizedBox(height: 12),
@@ -190,7 +266,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     )
                   else
                     PrimaryButton(
-                      label: 'Enviar notificaciones pendientes',
+                      label: 'Enviar notificaciones pendientes (SMS/API)',
                       icon: Icons.send_outlined,
                       loading: _sending,
                       onPressed: pending == 0 ? null : _notify,
@@ -199,7 +275,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   if (items.isEmpty)
                     const EmptyView(
                       title: 'Sin notificaciones',
-                      message: 'Este sorteo todavía no tiene notificaciones registradas.',
+                      message:
+                          'Este sorteo todavía no tiene notificaciones registradas.',
                       icon: Icons.mark_email_unread_outlined,
                     )
                   else
@@ -209,7 +286,21 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                         child: _NotificationCard(
                           item: item,
                           retrying: _retrying.contains(item.id),
+                          sharing: _sharing.contains(item.id),
                           onRetry: item.isFailed ? () => _retry(item) : null,
+                          onShareWhatsApp: (item.revealUrl ?? '').isNotEmpty
+                              ? () => _shareWhatsApp(item, draw.name)
+                              : null,
+                          onCopyLink: (item.revealUrl ?? '').isNotEmpty
+                              ? () => _copyLink(item)
+                              : null,
+                          onMarkShared: ((item.revealUrl ?? '').isNotEmpty &&
+                                  item.status != 'sent' &&
+                                  item.status != 'delivered' &&
+                                  item.status != 'read' &&
+                                  item.status != 'simulated')
+                              ? () => _markShared(item)
+                              : null,
                         ),
                       ),
                 ],
@@ -252,12 +343,20 @@ class _NotificationCard extends StatelessWidget {
   const _NotificationCard({
     required this.item,
     required this.retrying,
+    required this.sharing,
     this.onRetry,
+    this.onShareWhatsApp,
+    this.onCopyLink,
+    this.onMarkShared,
   });
 
   final NotificationItem item;
   final bool retrying;
+  final bool sharing;
   final VoidCallback? onRetry;
+  final VoidCallback? onShareWhatsApp;
+  final VoidCallback? onCopyLink;
+  final VoidCallback? onMarkShared;
 
   @override
   Widget build(BuildContext context) {
@@ -310,8 +409,43 @@ class _NotificationCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(item.errorMessage!, style: TextStyle(color: scheme.error)),
           ],
-          if (onRetry != null) ...[
+          if (onShareWhatsApp != null ||
+              onCopyLink != null ||
+              onMarkShared != null) ...[
             const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (onShareWhatsApp != null)
+                  FilledButton.icon(
+                    onPressed: onShareWhatsApp,
+                    icon: const Icon(Icons.share_outlined),
+                    label: const Text('Compartir por WhatsApp'),
+                  ),
+                if (onCopyLink != null)
+                  OutlinedButton.icon(
+                    onPressed: onCopyLink,
+                    icon: const Icon(Icons.copy_outlined),
+                    label: const Text('Copiar enlace'),
+                  ),
+                if (onMarkShared != null)
+                  TextButton.icon(
+                    onPressed: sharing ? null : onMarkShared,
+                    icon: sharing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check_circle_outline),
+                    label: const Text('Marcar como compartido'),
+                  ),
+              ],
+            ),
+          ],
+          if (onRetry != null) ...[
+            const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
               child: OutlinedButton.icon(

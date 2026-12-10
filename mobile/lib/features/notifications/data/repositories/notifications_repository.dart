@@ -16,6 +16,8 @@ abstract interface class NotificationsRepository {
   Future<int> notify(int drawId);
 
   Future<NotificationItem> retry(int drawId, int notificationId);
+
+  Future<NotificationItem> markShared(int drawId, int notificationId);
 }
 
 class NotificationsRepositoryImpl implements NotificationsRepository {
@@ -60,6 +62,21 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/draws/$drawId/notifications/$notificationId/retry',
+        data: {},
+      );
+      return NotificationItem.fromJson(dataMap(response));
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    } on FormatException {
+      throw const ApiException('Respuesta inesperada del servidor.');
+    }
+  }
+
+  @override
+  Future<NotificationItem> markShared(int drawId, int notificationId) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/draws/$drawId/notifications/$notificationId/mark-shared',
         data: {},
       );
       return NotificationItem.fromJson(dataMap(response));

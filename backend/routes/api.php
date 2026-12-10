@@ -7,15 +7,20 @@ use App\Http\Controllers\Api\V1\DrawExclusionController;
 use App\Http\Controllers\Api\V1\DrawExecutionController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ParticipantController;
+use App\Http\Controllers\Api\V1\RevealController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
     Route::get('/health', fn () => response()->json(['status' => 'ok']));
 
-    Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+    // Registro deshabilitado: app personal de un solo usuario.
+    // Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
     Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
     Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
+
+    // Revelación pública por token (el enlace se comparte por WhatsApp).
+    Route::get('/reveal/{token}', [RevealController::class, 'show'])->middleware('throttle:60,1');
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -40,5 +45,6 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/draws/{draw}/notifications', [NotificationController::class, 'index']);
         Route::post('/draws/{draw}/notify', [NotificationController::class, 'notify'])->middleware('throttle:10,1');
         Route::post('/draws/{draw}/notifications/{notification}/retry', [NotificationController::class, 'retry'])->middleware('throttle:30,1');
+        Route::post('/draws/{draw}/notifications/{notification}/mark-shared', [NotificationController::class, 'markShared'])->middleware('throttle:60,1');
     });
 });

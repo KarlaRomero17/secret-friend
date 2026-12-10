@@ -11,6 +11,7 @@ use App\Models\Draw;
 use App\Models\Notification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class SecretSantaDrawService
 {
@@ -212,6 +213,7 @@ class SecretSantaDrawService
                 'draw_id' => $draw->id,
                 'giver_participant_id' => $giverId,
                 'receiver_participant_id' => $receiverId,
+                'reveal_token' => Str::random(64),
             ]);
 
             Notification::create([

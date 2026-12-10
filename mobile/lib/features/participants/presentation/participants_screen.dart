@@ -5,6 +5,7 @@ import 'package:amigo_secreto/features/participants/data/models/participant_item
 import 'package:amigo_secreto/features/participants/data/repositories/participants_repository.dart';
 import 'package:amigo_secreto/shared/widgets/primary_button.dart';
 import 'package:amigo_secreto/shared/widgets/state_views.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -98,7 +99,7 @@ class ParticipantsScreen extends ConsumerWidget {
                 EmptyView(
                   title: 'Sin participantes',
                   message: editable
-                      ? 'Agrega a las personas del intercambio con su número de teléfono en formato internacional.'
+                      ? 'Agrega a las personas del intercambio con su número de teléfono (El Salvador, +503).'
                       : 'Este sorteo no registró participantes.',
                   actionLabel: editable ? 'Agregar participante' : null,
                   onAction: editable
@@ -207,7 +208,21 @@ class _ParticipantFormScreenState extends ConsumerState<ParticipantFormScreen> {
     if (_initialized) return;
     _initialized = true;
     _nameController.text = participant.name;
-    _phoneController.text = participant.phone;
+    _phoneController.text = _localSvPhone(participant.phone);
+  }
+
+  static String _localSvPhone(String phone) {
+    var digits = phone.replaceAll(RegExp(r'\D'), '');
+    if (digits.startsWith('503') && digits.length == 11) {
+      digits = digits.substring(3);
+    } else if (digits.length > 8) {
+      digits = digits.substring(digits.length - 8);
+    }
+    if (digits.length > 8) digits = digits.substring(0, 8);
+    if (digits.length > 4) {
+      return '${digits.substring(0, 4)}-${digits.substring(4)}';
+    }
+    return digits;
   }
 
   Future<void> _submit() async {
@@ -217,7 +232,8 @@ class _ParticipantFormScreenState extends ConsumerState<ParticipantFormScreen> {
       _error = null;
     });
 
-    final phone = normalizePhoneInput(_phoneController.text);
+    final digits = _phoneController.text.replaceAll(RegExp(r'\D'), '');
+    final phone = '+503$digits';
     try {
       final repository = ref.read(participantsRepositoryProvider);
       if (_isEditing) {
@@ -315,23 +331,28 @@ class _ParticipantFormScreenState extends ConsumerState<ParticipantFormScreen> {
                 TextFormField(
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
+                  inputFormatters: const [_SvPhoneInputFormatter()],
                   decoration: const InputDecoration(
-                    labelText: 'Teléfono (formato internacional)',
+                    labelText: 'Teléfono',
                     prefixIcon: Icon(Icons.call_outlined),
-                    helperText: 'Ejemplo: +50377778888',
+                    prefixText: '+503 ',
+                    hintText: '7777-8888',
+                    helperText: 'Solo ingresa 8 dígitos (formato XXXX-XXXX).',
                   ),
                   validator: (value) {
-                    if ((value ?? '').trim().isEmpty) {
+                    final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
+                    if (digits.isEmpty) {
                       return 'El teléfono es obligatorio.';
                     }
-                    return isValidE164(normalizePhoneInput(value!))
-                        ? null
-                        : 'Usa el formato internacional E.164 (ejemplo: +50377778888).';
+                    if (digits.length != 8) {
+                      return 'Ingresa 8 dígitos (ejemplo: 7777-8888).';
+                    }
+                    return null;
                   },
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'El número se guardará en formato internacional y solo se usará para enviar el mensaje privado del sorteo.',
+                  'Se guardará como +503 y solo se usará para el enlace/mensaje privado del sorteo.',
                 ),
                 const SizedBox(height: 24),
                 PrimaryButton(
@@ -347,6 +368,26 @@ class _ParticipantFormScreenState extends ConsumerState<ParticipantFormScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SvPhoneInputFormatter extends TextInputFormatter {
+  const _SvPhoneInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final limited = digits.length > 8 ? digits.substring(0, 8) : digits;
+    final formatted = limited.length > 4
+        ? '${limited.substring(0, 4)}-${limited.substring(4)}'
+        : limited;
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }

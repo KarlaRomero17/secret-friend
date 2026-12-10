@@ -36,6 +36,11 @@ class NotificationResource extends JsonResource
             'sent_at' => $this->sent_at?->toISOString(),
             'delivered_at' => $this->delivered_at?->toISOString(),
             'read_at' => $this->read_at?->toISOString(),
+            'reveal_url' => $this->whenLoaded('assignment', function (): ?string {
+                $token = $this->assignment?->reveal_token;
+
+                return $token ? url('/reveal/'.$token) : null;
+            }),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
         ];

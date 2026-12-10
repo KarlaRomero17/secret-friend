@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ProjectModuleManager">
+    <modules>
+      <module fileurl="file://$PROJECT_DIR$/mobile/android/android.iml" filepath="$PROJECT_DIR$/mobile/android/android.iml" />
+      <module fileurl="file://$PROJECT_DIR$/mobile/build/build.iml" filepath="$PROJECT_DIR$/mobile/build/build.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/secret-friend.iml" filepath="$PROJECT_DIR$/.idea/secret-friend.iml" />
+      <module fileurl="file://$PROJECT_DIR$/sms-bridge/sms-bridge.iml" filepath="$PROJECT_DIR$/sms-bridge/sms-bridge.iml" />
+    </modules>
+  </component>
+</project>

@@ -3,7 +3,7 @@ import 'package:amigo_secreto/features/auth/application/auth_controller.dart';
 import 'package:amigo_secreto/features/auth/data/models/app_user.dart';
 import 'package:amigo_secreto/features/auth/presentation/login_screen.dart';
 import 'package:amigo_secreto/features/auth/presentation/password_recovery_screens.dart';
-import 'package:amigo_secreto/features/auth/presentation/register_screen.dart';
+
 import 'package:amigo_secreto/features/auth/presentation/splash_screen.dart';
 import 'package:amigo_secreto/features/dashboard/presentation/dashboard_screen.dart';
 import 'package:amigo_secreto/features/draws/presentation/draw_detail_screen.dart';
@@ -38,7 +38,6 @@ class _AuthRefreshNotifier extends ChangeNotifier {
 
 bool _isAuthRoute(String location) =>
     location == '/login' ||
-    location == '/register' ||
     location == '/forgot-password' ||
     location == '/reset-password';
 
@@ -77,7 +76,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/', redirect: (_, _) => '/inicio'),
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
       GoRoute(
         path: '/forgot-password',
         builder: (_, _) => const ForgotPasswordScreen(),

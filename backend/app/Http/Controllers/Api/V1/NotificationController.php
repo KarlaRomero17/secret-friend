@@ -25,9 +25,9 @@ class NotificationController extends Controller
     {
         $draw = $this->resolveOwnedDraw($draw);
 
-        // Nunca precargar assignment: el panel no debe conocer receptores.
+        // Carga solo el token del enlace; nunca el receptor de la asignación.
         $notifications = $draw->notifications()
-            ->with('participant')
+            ->with(['participant', 'assignment:id,draw_id,reveal_token'])
             ->join(
                 'participants',
                 'participants.id',
@@ -125,5 +125,31 @@ class NotificationController extends Controller
         return response()->json([
             'data' => new NotificationResource($notification),
         ], 202);
+    }
+
+    /**
+     * Marca una notificación como compartida manualmente (enlace por WhatsApp).
+     */
+    public function markShared(int $draw, int $notification): JsonResponse
+    {
+        $draw = $this->resolveOwnedDraw($draw, 'update');
+
+        $notification = $draw->notifications()
+            ->with(['participant', 'assignment:id,draw_id,reveal_token'])
+            ->whereKey($notification)
+            ->firstOrFail();
+
+        if (! $this->notifiers->resolve()->isSentStatus($notification->status)) {
+            $notification->forceFill([
+                'channel' => 'link',
+                'status' => NotificationStatus::Sent,
+                'sent_at' => $notification->sent_at ?? now(),
+                'error_message' => null,
+            ])->save();
+        }
+
+        return response()->json([
+            'data' => new NotificationResource($notification),
+        ]);
     }
 }
