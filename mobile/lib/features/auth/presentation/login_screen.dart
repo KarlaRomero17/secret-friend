@@ -129,6 +129,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       loading: _loading,
                       onPressed: _submit,
                     ),
+                    const SizedBox(height: 14),
+                    TextButton(
+                      onPressed: () => context.go('/register'),
+                      child: const Text('Crear una cuenta nueva'),
+                    ),
                   ],
                 ),
               ),
